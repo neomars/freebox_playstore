@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' https:; connect-src 'self' https://api.themoviedb.org; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Freebox Playstore</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <section id="setup" class="screen" hidden>
+    <div class="panel">
+      <h1 class="logo">Freebox <b>Playstore</b></h1>
+      <p class="intro">Indiquez le partage à parcourir. Vous trouverez ces valeurs dans le lien de partage :
+        <span class="sample">https://<b>freebox</b>.freeboxos.fr:<b>port</b>/share/<b>code</b>/</span></p>
+      <div class="fields">
+        <label>Freebox <input id="fFreebox" data-default data-label="Nom de la Freebox" placeholder="mafreebox" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label>Partage <input id="fShare" data-label="Code du partage" placeholder="AbCd1234EfGh5678" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label>Port <input id="fPort" data-label="Port" placeholder="le nombre après « : » dans le lien" autocomplete="off" inputmode="numeric"></label>
+        <label>Clé TMDB <input id="fKey" data-label="Clé TMDB (jaquettes et résumés)" placeholder="facultatif : jaquettes et résumés" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      </div>
+      <p id="setupError" class="error" role="alert"></p>
+      <div class="actions"><button id="connect" class="primary">Se connecter</button><button id="setupCancel" hidden>Annuler</button></div>
+    </div>
+  </section>
+
+  <section id="loading" class="screen" hidden>
+    <div class="panel center">
+      <div class="spinner" id="spinner"></div>
+      <h2 id="loadingTitle">Lecture du partage…</h2>
+      <p id="loadingText"></p>
+      <pre id="sample" hidden></pre>
+      <div class="actions" id="loadingActions" hidden><button id="retry" class="primary" data-default>Réessayer</button><button id="edit">Modifier le partage</button></div>
+    </div>
+  </section>
+
+  <section id="home" class="screen" hidden>
+    <div class="backdrop" id="backdrop"></div>
+    <nav id="topbar" data-row></nav>
+    <div id="hero">
+      <h1 id="heroTitle"></h1>
+      <p id="heroMeta" class="meta"></p>
+      <p id="heroText"></p>
+    </div>
+    <div id="rows" data-scroll></div>
+    <p id="notice" role="status"></p>
+  </section>
+
+  <section id="details" class="screen" hidden>
+    <div class="backdrop" id="detailsBackdrop"></div>
+    <div class="sheet" id="sheet" data-scroll>
+      <div class="art poster" id="detailsPoster"></div>
+      <div class="info">
+        <h1 id="detailsTitle"></h1>
+        <p id="detailsMeta" class="meta"></p>
+        <div id="detailsGenres" class="chips"></div>
+        <p id="detailsText"></p>
+        <div class="actions" id="detailsActions" data-row></div>
+        <ol id="episodes"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="search" class="screen" hidden>
+    <div class="pad">
+      <p id="query" aria-live="polite"></p>
+      <div id="keys"></div>
+    </div>
+    <div class="results">
+      <h2 id="resultsTitle"></h2>
+      <div id="results" class="grid" data-scroll></div>
+    </div>
+  </section>
+
+  <section id="grid" class="screen" hidden>
+    <h2 id="gridTitle"></h2>
+    <div id="gridItems" class="grid" data-scroll></div>
+  </section>
+
+  <section id="viewer" class="screen" hidden>
+    <img id="photo" alt="">
+    <p id="photoCaption"></p>
+    <button id="photoFocus" data-default aria-label="Photo"></button>
+  </section>
+
+  <section id="settings" class="screen" hidden>
+    <div class="panel">
+      <h1>Réglages</h1>
+      <p id="shareInfo"></p>
+      <p id="libraryInfo"></p>
+      <div class="actions column">
+        <button id="refresh" class="primary" data-default>Actualiser la bibliothèque</button>
+        <button id="change">Changer de partage ou de clé TMDB</button>
+        <button id="forget">Oublier ce partage</button>
+      </div>
+      <p class="legal">Les fiches de films viennent de The Movie Database (TMDB). Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB.</p>
+    </div>
+  </section>
+
+  <section id="player" class="screen" hidden>
+    <video id="video" controls autoplay></video>
+    <p id="playerCaption"></p>
+  </section>
+
+  <script src="js/names.js"></script>
+  <script src="js/freebox.js"></script>
+  <script src="js/library.js"></script>
+  <script src="js/metadata.js"></script>
+  <script src="js/platform.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# application Android : produits de la compilation
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+dist/
+node_modules/

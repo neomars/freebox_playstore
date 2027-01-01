@@ -1,0 +1,144 @@
+/* Parcours complet dans un navigateur (Playwright), au clavier comme à la télécommande, sur le faux partage.
+   node tests/e2e.js [dossier des captures d'écran] */
+'use strict';
+const assert = require('assert');
+const path = require('path');
+const fs = require('fs');
+const { chromium } = require('playwright');
+const { start } = require('./mock-server');
+
+const shots = process.argv[2];
+
+(async () => {
+  const server = await start(0);
+  const port = String(server.address().port);
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: shots ? 2 : 1 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => { window.FB_TEST = { tmdbBase: '/tmdb/3', imageBase: '/tmdb/img' }; });
+
+  const shot = async (name) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: path.join(shots, name + '.png') }); } };
+  const key = async (k, n = 1) => { for (let i = 0; i < n; i++) await page.keyboard.press(k); };
+  const focused = () => page.evaluate(() => { const e = document.activeElement; return e.title || e.textContent.trim() || e.id; });
+  const screen = () => page.evaluate(() => document.querySelector('.screen:not([hidden])').id);
+  const rows = () => page.$$eval('#rows .row h2', (l) => l.map((e) => e.textContent));
+
+  await page.goto('http://127.0.0.1:' + port + '/');
+  assert.strictEqual(await screen(), 'setup');
+  await page.fill('#fFreebox', '127.0.0.1');
+  await page.fill('#fShare', 'FAUX');
+  await page.fill('#fPort', port);
+  await page.click('#connect');
+  await page.waitForSelector('#loadingTitle:has-text("Connexion impossible")');
+  assert.match(await page.textContent('#loadingText'), /introuvable/);
+  errors.length = 0;   // le navigateur signale lui-même le 404 attendu
+
+  await page.click('#edit');
+  await page.fill('#fShare', 'DEMO');
+  await page.fill('#fKey', 'cle-de-demonstration');
+  await shot('1-connexion');
+  await page.click('#connect');
+  await page.waitForSelector('#rows .row h2:has-text("Drame")');
+  const titles = await rows();
+  for (const t of ['Ajouts récents', 'Films', 'Séries', 'Drame', 'Vidéos', 'Musique', 'Photos', 'Documents']) assert.ok(titles.includes(t), 'rangée absente : ' + t + ' / ' + titles);
+
+  const items = await page.evaluate(() => FB.ui.items().map((i) => [i.kind, i.title, i.files.length]));
+  assert.deepStrictEqual(items.filter((i) => i[0] === 'movie').map((i) => i[1]), ['Le Phare oublié', 'Nuit polaire']);
+  assert.deepStrictEqual(items.filter((i) => i[0] === 'series'), [['series', 'Les Arpenteurs', 3]]);
+  assert.deepStrictEqual(items.filter((i) => i[0] === 'photo').map((i) => i[1]).sort(), ['IMG_0001', 'plage à midi']);
+  assert.strictEqual(items.filter((i) => i[0] === 'video').length, 1);
+  assert.strictEqual(items.filter((i) => i[0] === 'pdf').length, 1);
+  const night = await page.evaluate(() => FB.ui.items().find((i) => i.title === 'Nuit polaire'));
+  assert.deepStrictEqual(night.genres, ['Aventure', 'Thriller']);
+  assert.strictEqual(night.files[0].size, '4,2 Go');
+  assert.strictEqual(night.files[0].subs.length, 1);
+  assert.strictEqual(night.files[0].subs[0].lang, 'fr');
+
+  // télécommande : descendre jusqu'à la rangée « Films », aller à droite, ouvrir la fiche
+  const rowOf = () => page.evaluate(() => { const r = document.activeElement.closest('.row'); return r ? r.dataset.key : ''; });
+  for (let i = 0; i < 6 && (await rowOf()) !== 'Films'; i++) await key('ArrowDown');
+  assert.strictEqual(await rowOf(), 'Films');
+  await key('ArrowLeft', 5);
+  assert.strictEqual(await focused(), 'Le Phare oublié');
+  await page.waitForFunction(() => document.getElementById('heroTitle').textContent === 'Le Phare oublié');
+  assert.match(await page.textContent('#heroText'), /gardienne de phare/);
+  await shot('2-accueil');
+  await key('ArrowRight');
+  assert.strictEqual(await focused(), 'Nuit polaire');
+  await key('Enter');
+  assert.strictEqual(await screen(), 'details');
+  assert.match(await page.textContent('#detailsText'), /boussole/);
+  await shot('3-fiche');
+  await key('Escape');
+  assert.strictEqual(await screen(), 'home');
+  assert.strictEqual(await focused(), 'Nuit polaire');
+
+  // reprise de lecture
+  await page.evaluate(() => FB.onPlayerClosed([{ url: FB.ui.items().find((i) => i.title === 'Nuit polaire').files[0].url, position: 600000, duration: 5400000 }]));
+  assert.ok((await rows()).includes('Reprendre la lecture'));
+  assert.strictEqual(await focused(), 'Nuit polaire');
+  await key('Enter');
+  assert.match(await page.textContent('#detailsActions'), /Reprendre à 10 min/);
+  await key('Escape');
+
+  // série
+  await page.click('#topbar button:has-text("Séries")');
+  await key('Enter');
+  assert.strictEqual(await screen(), 'details');
+  assert.strictEqual(await page.$$eval('#episodes button', (l) => l.length), 3);
+  await key('ArrowDown', 2);
+  assert.match(await focused(), /S01 · É02/);
+  await shot('4-serie');
+  await key('Escape');
+  await key('Escape');   // de l'onglet Séries à l'accueil
+  assert.strictEqual(await page.textContent('#topbar button.on'), 'Accueil');
+
+  // recherche avec le clavier à l'écran puis au clavier, sans accents
+  await page.click('#topbar button:has-text("Rechercher")');
+  assert.strictEqual(await focused(), 'a');
+  await key('Enter');
+  assert.strictEqual(await page.textContent('#query'), 'a');
+  await key('Backspace');
+  await page.keyboard.type('oublie');
+  assert.strictEqual(await page.$$eval('#results .card', (l) => l.length), 1);
+  await page.click('#keys button:has-text("Effacer")');
+  await page.keyboard.type('thriller');
+  assert.strictEqual(await page.textContent('#results .card .label'), 'Nuit polaire');
+  await shot('5-recherche');
+  await key('ArrowRight', 6);
+  assert.strictEqual(await focused(), 'Nuit polaire');
+  await key('Escape');
+
+  // photos
+  await page.click('#topbar button:has-text("Photos")');
+  await key('Enter');
+  assert.strictEqual(await screen(), 'viewer');
+  const first = await page.textContent('#photoCaption');
+  await key('ArrowRight');
+  assert.notStrictEqual(await page.textContent('#photoCaption'), first);
+  await key('Escape');
+  assert.strictEqual(await screen(), 'home');
+
+  // réglages, puis relance : la bibliothèque mémorisée revient sans repasser par la connexion
+  await page.click('#topbar button:has-text("Réglages")');
+  assert.match(await page.textContent('#libraryInfo'), /2 films, 1 série/);
+  await page.reload();
+  await page.waitForSelector('#rows .card');
+  assert.strictEqual(await screen(), 'home');
+
+  // autre forme de page possible : des liens en « ?chemin=… », un fil d'Ariane et des en-têtes de tri
+  const listed = await page.evaluate(() => {
+    const html = '<a href="/">Freebox OS</a><a href="?sort=name">Tri</a><table><thead><tr><th><a href="?x=1">Nom</a></th></tr></thead>'
+      + '<tr><td><a href="?chemin=Dossier">Dossier</a></td><td></td><td>08/03/2024<br>08:48:16</td></tr>'
+      + '<tr><td><a href="film.mkv">film.mkv</a></td><td>1,5 Go</td></tr></table>';
+    return FB.freebox.parseListing(html, location.origin + '/share/X/', location.origin + '/share/X/').map((e) => [e.name, e.size, e.maybeFolder, e.date > 0]);
+  });
+  assert.deepStrictEqual(listed, [['Dossier', '', true, true], ['film.mkv', '1,5 Go', false, false]]);
+
+  assert.deepStrictEqual(errors, []);
+  await browser.close();
+  server.close();
+  console.log('Parcours complet : OK');
+})().catch((e) => { console.error(e); process.exit(1); });

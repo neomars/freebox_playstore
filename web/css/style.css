@@ -1,0 +1,114 @@
+/* Pensé pour une télé : la vue web d'une Fire TV en 1080p mesure 960 × 540, avec des marges de sécurité. */
+:root { --bg: #101014; --panel: #1b1b22; --text: #f4f4f6; --dim: #a9a9b4; --accent: #e0202a; --side: 44px; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 14px/1.4 "Amazon Ember", Roboto, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.screen { position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
+button, input { font: inherit; color: inherit; border: 0; outline: 0; }
+button { cursor: pointer; background: #2c2c36; border-radius: 4px; padding: 7px 18px; border: 2px solid transparent; }
+button:focus { border-color: #fff; background: #fff; color: #111; }
+button.primary { background: var(--accent); }
+button.primary:focus { background: #fff; color: #111; }
+h1 { font-size: 30px; line-height: 1.15; }
+h2 { font-size: 17px; font-weight: 600; }
+
+.panel { max-width: 620px; margin: 0 auto; padding: 30px var(--side); }
+.panel.center { text-align: center; padding-top: 110px; max-width: 760px; }
+.logo { font-weight: 300; }
+.logo b { color: var(--accent); }
+.intro { margin: 8px 0 14px; color: var(--dim); }
+.sample { display: block; font-family: monospace; font-size: 12px; margin-top: 4px; }
+.sample b { color: var(--text); }
+.fields label { display: flex; align-items: center; margin-bottom: 8px; }
+.fields label { color: var(--dim); }
+.fields input { flex: 1; margin-left: auto; max-width: 420px; background: var(--panel); color: var(--text); border: 2px solid #33333f; border-radius: 4px; padding: 7px 10px; }
+.fields input:focus { border-color: #fff; background: #262630; }
+.error { color: #ff7a80; min-height: 20px; margin: 4px 0; }
+.actions { display: flex; flex-wrap: wrap; }
+.actions button { margin-right: 10px; }
+.panel.center .actions { justify-content: center; margin-top: 16px; }
+.actions.column { flex-direction: column; align-items: flex-start; margin: 16px 0; }
+.actions.column button { margin-bottom: 8px; }
+.legal { color: var(--dim); font-size: 11px; }
+#loadingText { color: var(--dim); margin-top: 8px; white-space: pre-line; }
+#sample { text-align: left; max-height: 200px; overflow: hidden; white-space: pre-wrap; word-break: break-all; font-size: 10px; background: var(--panel); padding: 8px; margin-top: 10px; }
+.spinner { width: 44px; height: 44px; margin: 0 auto 16px; border-radius: 50%; border: 4px solid #333; border-top-color: var(--accent); animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* fond : image du film, fondue vers la couleur de l'écran */
+.backdrop { position: absolute; top: 0; right: 0; width: 70%; height: 70%; background: center top / cover no-repeat; }
+.backdrop::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  background: linear-gradient(90deg, var(--bg) 0, rgba(16,16,20,.55) 45%, rgba(16,16,20,.2)), linear-gradient(0deg, var(--bg) 0, rgba(16,16,20,0) 55%); }
+
+#topbar { position: relative; display: flex; align-items: center; padding: 18px var(--side) 0; z-index: 2; }
+#topbar .brand { font-size: 16px; margin-right: 16px; }
+#topbar .brand b { color: var(--accent); }
+#topbar button { background: transparent; padding: 3px 9px; margin-right: 2px; color: var(--dim); font-size: 13px; }
+#topbar button.on { color: var(--text); font-weight: 700; }
+#topbar button:focus { background: #fff; color: #111; }
+#topbar .spacer { flex: 1; }
+
+#hero { position: relative; height: 158px; padding: 14px var(--side) 0; max-width: 620px; }
+#heroTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 8px #000; }
+.meta { color: var(--dim); margin: 4px 0; font-size: 13px; }
+#heroText { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 4px #000; }
+
+#rows { position: relative; height: calc(100% - 206px); overflow: hidden; padding-bottom: 200px; }
+.row { padding-bottom: 10px; }
+.row h2 { padding: 0 var(--side) 2px; }
+.track { position: relative; display: flex; overflow: hidden; padding: 8px var(--side); scroll-behavior: auto; }
+.track::after { content: ""; flex: 0 0 800px; }
+
+.card { flex: 0 0 auto; position: relative; display: block; background: none; padding: 0; margin-right: 10px; width: 112px; text-align: left; border: 0; transition: transform .12s; }
+.card:focus { background: none; color: var(--text); transform: scale(1.07); z-index: 1; }
+.art { display: block; position: relative; overflow: hidden; border-radius: 6px; background: #2a2a33; }
+.card .art { width: 112px; height: 168px; border: 2px solid transparent; }
+.card:focus .art { border-color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.6); }
+.card.wide, .card.wide .art { width: 178px; }
+.card.wide .art { height: 106px; }
+.card.square, .card.square .art { width: 128px; }
+.card.square .art { height: 128px; }
+.art img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.art .ph { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 8px; font-weight: 700; overflow: hidden; word-break: break-word; }
+.art .ph small { display: block; margin-bottom: 6px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; font-weight: 400; }
+.card .label { display: block; margin-top: 3px; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card:focus .label { color: var(--text); }
+.card .bar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 3px; background: rgba(255,255,255,.35); }
+.card .bar i { display: block; height: 100%; background: var(--accent); }
+
+#notice { position: absolute; right: var(--side); bottom: 10px; max-width: 60%; font-size: 12px; background: rgba(0,0,0,.8); padding: 4px 10px; border-radius: 4px; }
+#notice:empty { display: none; }
+
+#details .backdrop { width: 100%; height: 100%; opacity: .55; }
+.sheet { position: relative; display: flex; align-items: flex-start; height: 100%; overflow: hidden; padding: 36px var(--side); }
+.sheet .poster { flex: 0 0 180px; height: 270px; margin-right: 28px; }
+.sheet .info { flex: 1; min-width: 0; text-shadow: 0 1px 4px #000; }
+.chips span { display: inline-block; border: 1px solid #ffffff55; border-radius: 10px; padding: 0 9px; margin: 2px 6px 2px 0; font-size: 12px; }
+#detailsText { margin: 8px 0 14px; max-width: 560px; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+#detailsActions button { text-shadow: none; }
+#episodes { list-style: none; margin-top: 14px; }
+#episodes button { display: flex; width: 100%; text-align: left; margin-bottom: 5px; padding: 6px 12px; text-shadow: none; background: rgba(44,44,54,.85); }
+#episodes button:focus { background: #fff; }
+#episodes .n { flex: 0 0 86px; font-weight: 700; }
+#episodes .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#episodes .s { margin-left: 12px; opacity: .7; }
+
+#search { display: flex; padding: 30px var(--side) 0; }
+.pad { flex: 0 0 240px; }
+#query { min-height: 34px; font-size: 20px; border-bottom: 2px solid var(--accent); margin-bottom: 10px; white-space: pre; overflow: hidden; }
+#query:empty::before { content: "Rechercher…"; color: var(--dim); }
+#keys { display: grid; grid-template-columns: repeat(6, 1fr); grid-gap: 3px; }
+#keys button { padding: 4px 0; min-width: 0; }
+#keys button.long { grid-column: span 2; font-size: 11px; }
+.results { flex: 1; display: flex; flex-direction: column; padding-left: 24px; min-width: 0; }
+.grid { position: relative; flex: 1; overflow: hidden; display: flex; flex-wrap: wrap; align-content: flex-start; padding: 10px 6px 60px; }
+.grid .card { margin: 0 12px 12px 0; }
+#grid { display: flex; flex-direction: column; padding: 24px calc(var(--side) - 6px) 0; }
+#gridTitle { padding-left: 6px; }
+
+#viewer, #player { background: #000; }
+#photo { width: 100%; height: 100%; object-fit: contain; }
+#photoCaption, #playerCaption { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; text-shadow: 0 1px 4px #000; pointer-events: none; }
+#photoFocus { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: none; border: 0; }
+#photoFocus:focus { background: none; }
+#video { width: 100%; height: 100%; }

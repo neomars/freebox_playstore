@@ -1,0 +1,91 @@
+# Compile l'application Fire TV (un fichier APK) à chaque envoi de code, sur les serveurs de GitHub.
+# Où la récupérer : onglet « Actions » du dépôt → la dernière exécution « APK Fire TV » → « Artifacts ».
+# Avec une étiquette de version (git tag -a v1.0.0 -m "1.0.0" && git push origin v1.0.0), l'APK est aussi publié
+# dans une Release GitHub, avec une adresse de téléchargement directe.
+name: APK Fire TV
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Compiler l'APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Essais des fonctions de lecture du partage
+        run: node --test tests/unit.test.js
+
+      - name: SDK Android
+        uses: android-actions/setup-android@v4
+
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Compiler
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Préparer le fichier
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/freebox-playstore.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs dist/freebox-playstore.apk | head -5
+          "$BT/aapt2" dump badging dist/freebox-playstore.apk | grep -E '^(package|sdkVersion|targetSdkVersion|leanback-launchable|uses-permission)'
+          echo "Empreinte SHA-256 : $(sha256sum dist/freebox-playstore.apk | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: freebox-playstore-apk
+          path: dist/freebox-playstore.apk
+          if-no-files-found: error
+          retention-days: 90
+
+  release:
+    name: Publier la Release
+    if: github.ref_type == 'tag'
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Récupérer l'APK compilé
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name freebox-playstore-apk --dir dist
+
+      - name: Créer la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/freebox-playstore.apk --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/freebox-playstore.apk --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "Freebox Playstore $GITHUB_REF_NAME" \
+              --notes "Application Fire TV (Fire OS). Installation : voir le README, rubrique « Installer sur la télé »."
+          fi
