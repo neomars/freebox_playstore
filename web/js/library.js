@@ -36,10 +36,15 @@
       const t = N.norm(title);
       for (let i = folders.length - 1; i >= 0; i--) {
         const n = N.norm(folders[i]);
-        if (!n || N.looksLikeRelease(folders[i]) || SUB_DIRS.test(n) || GENERIC.test(n)) continue;
+        if (!n || N.looksLikeRelease(folders[i]) || N.sagaName(folders[i]) || SUB_DIRS.test(n) || GENERIC.test(n)) continue;
         if (t && (n.includes(t) || t.includes(n))) continue;
         return folders[i];
       }
+      return '';
+    };
+
+    const sagaOf = (folders) => {
+      for (let i = folders.length - 1; i >= 0; i--) { const saga = N.sagaName(folders[i]); if (saga) return saga; }
       return '';
     };
 
@@ -92,6 +97,7 @@
         const personal = N.isPersonal(v.name);
         const title = personal ? N.baseOf(v.name) : info.title;
         const item = newItem(personal ? 'video' : 'movie', 'video:' + v.url, title, personal ? null : info.year, themeOf(dir.folders, title));
+        if (!personal) item.saga = sagaOf(dir.folders);
         item.poster = poster;
         item.backdrop = backdrop;
         item.nfo = nfo ? nfo.url : '';
@@ -130,13 +136,33 @@
     for (const s of series.values()) s.files.sort((a, b) => a.season - b.season || a.episode - b.episode);
     for (const it of items) it.added = it.files.reduce((max, f) => Math.max(max, f.date || 0), 0);
     items.sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true, sensitivity: 'base' }));
-    return items;
+    return merge(items);
+  }
+
+  /* version proposée d'abord : celle que toutes les Fire TV savent lire */
+  const RANK = { '1080p': 0, '720p': 1, '4K': 3 };
+  const rank = (f) => { const r = RANK[FB.names.quality(f.name).split(' · ')[0]]; return r === undefined ? 2 : r; };
+
+  /** plusieurs fichiers d'un même film (même titre, même année) : une seule fiche, les versions au choix */
+  function merge(items) {
+    const movies = new Map();
+    return items.filter((item) => {
+      if (item.kind !== 'movie' || !item.year) return true;
+      const id = FB.names.norm(item.title) + '|' + item.year;
+      const first = movies.get(id);
+      if (!first) { movies.set(id, item); return true; }
+      first.files = first.files.concat(item.files).sort((a, b) => rank(a) - rank(b) || byName(a, b));
+      for (const k of ['theme', 'saga', 'summary', 'poster', 'backdrop', 'nfo']) if (!first[k]) first[k] = item[k];
+      if (!first.genres.length) first.genres = item.genres;
+      first.added = Math.max(first.added, item.added);
+      return false;
+    });
   }
 
   const pad = (n) => (n < 10 ? '0' : '') + n;
 
   function newItem(kind, id, title, year, theme) {
-    return { id, kind, title, year: year || null, theme: theme || '', genres: [], summary: '', poster: '', backdrop: '', nfo: '', added: 0, files: [] };
+    return { id, kind, title, year: year || null, theme: theme || '', saga: '', genres: [], summary: '', poster: '', backdrop: '', nfo: '', added: 0, files: [] };
   }
 
   function langOf(name) {
@@ -147,8 +173,11 @@
     return '';
   }
 
-  /** thèmes d'une fiche : les genres trouvés, sinon celui du dossier */
-  const themes = (item) => (item.genres.length ? item.genres : item.theme ? [item.theme] : []);
+  /** thèmes d'une fiche : la saga, puis les genres trouvés, sinon le dossier */
+  const themes = (item) => {
+    const list = item.genres.length ? item.genres : item.theme ? [item.theme] : [];
+    return item.saga ? [item.saga].concat(list.filter((t) => t !== item.saga)) : list;
+  };
 
   /** recherche sans accents ; tous les mots tapés doivent se trouver dans la fiche */
   function search(items, query) {
@@ -163,6 +192,6 @@
     return hits.sort((a, b) => a.rank - b.rank).map((h) => h.it);
   }
 
-  FB.library = { build, themes, search };
+  FB.library = { build, merge, themes, search };
   if (typeof module !== 'undefined' && module.exports) module.exports = FB.library;
 })(typeof window !== 'undefined' ? window : globalThis);

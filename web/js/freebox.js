@@ -46,8 +46,10 @@
   function detailsNear(a) {
     const row = a.closest('tr, li');
     if (!row) return { size: '', date: 0 };
-    const cells = row.children.length > 1 ? Array.from(row.children).map((c) => c.textContent).join(' ') : row.textContent;
-    const text = cells.replace(a.textContent, ' ');
+    // les cellules sans lien : un titre comme « 2 Go.mkv » ne doit pas passer pour la taille
+    const text = row.children.length > 1
+      ? Array.from(row.children).filter((c) => !c.matches('a') && !c.querySelector('a')).map((c) => c.textContent).join(' ')
+      : row.textContent.replace(a.textContent, ' ');
     const s = SIZE.exec(text);
     const d = DATE.exec(text);
     return { size: s ? s[1] + ' ' + s[2] : '', date: d ? new Date(+d[3], +d[2] - 1, +d[1], +(d[4] || 0), +(d[5] || 0)).getTime() : 0 };
@@ -91,7 +93,7 @@
       const { size, date } = detailsNear(a);
       const known = found.get(url.href);
       if (known) { if (!known.size) known.size = size; return; }   // une icône et un nom mènent souvent au même fichier
-      const folder = !url.search && url.pathname.endsWith('/') && !names().typeOf(name);
+      const folder = !url.search && url.pathname.endsWith('/');   // Freebox OS : seuls les dossiers finissent par « / »
       found.set(url.href, { url: url.href, name, size, date, folder, maybeFolder: !folder && under && !names().isKnownFile(name) });
     });
     return Array.from(found.values());

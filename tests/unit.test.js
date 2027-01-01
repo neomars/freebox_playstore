@@ -31,10 +31,14 @@ test('titres de films tirés de noms techniques', () => {
     'Titre.Du.Film.2023.MULTi.VFF.1080p.WEB.H265-GRP': ['Titre Du Film', 2023],
     'Titre.2018.FRENCH.BRRip.XviD.AC3-GRP': ['Titre', 2018],
     'titre.and.a.subtitle.(1994).1cd.(1234567)': ['titre and a subtitle', 1994],
-    'Coup de Tête': ['Coup de Tête', null],
+    'Pluie d’Été': ['Pluie d’Été', null],
     'The French Story (2021)': ['The French Story', 2021],
     'Ville 2099': ['Ville 2099', null],
     '1917 (2019)': ['1917', 2019],
+    'Titre.Long.3.2023.MULTI.VFF.2160p.4K Light.HDR.x265-GRP': ['Titre Long 3', 2023],
+    'First.Step.2018.IMAX.TRUEFRENCH.1080p.BluRay HDLight.x264-GRP': ['First Step', 2018],
+    'Rendez-vous in L.A. (1985)': ['Rendez-vous in L.A.', 1985],
+    'Site.com (2017)': ['Site.com', 2017],
   };
   for (const [name, [title, year]] of Object.entries(cases)) {
     const got = names.parseVideo(name + '.mkv');
@@ -64,6 +68,27 @@ test('bibliothèque : un dossier par film, jaquette, sous-titres, extrait ignor�
   assert.strictEqual(movie.files[0].subs[0].lang, 'fr');
   assert.deepStrictEqual(items.map((i) => i.kind).sort(), ['movie', 'pdf', 'photo']);
   assert.deepStrictEqual(library.search(items, 'ACTION titre').map((i) => i.title), ['Titre']);
+});
+
+test('vidéos personnelles : ni les films datés, ni l’inverse', () => {
+  for (const name of ['IMG_1234.mov', '20240801_120000.mp4', '2024-08-01 anniversaire.mp4', 'repetition_chorale.mov']) assert.ok(names.isPersonal(name), name);
+  for (const name of ['2022-06-08_Un-Film-Special---EDITION-4K-VOSTFR.mkv', 'Vieux.Film.1999.mov', 'Titre.mkv']) assert.ok(!names.isPersonal(name), name);
+  assert.strictEqual(names.cleanTitle('2022-06-08_Un-Film-Special---EDITION-4K-VOSTFR').title, 'Un Film Special EDITION');
+});
+
+test('versions d’un même film réunies, sagas rangées ensemble', () => {
+  const file = (folders, name) => ({ folders, name, url: 'https://x/' + folders.concat(name).join('/'), size: '' });
+  const items = library.build([
+    file([], 'Titre.2020.2160p.HDR.MULTi.mkv'), file([], 'Titre.2020.1080p.MULTi.mkv'), file([], 'Titre.1990.mkv'),
+    file(['Titre Saga 2008-2012 BR'], 'Titre.2008.mkv'), file(['Le.Heros.Complete.Collection.1987.1998.MULTi'], 'Heros.1987.mkv'),
+  ]);
+  const twice = items.find((i) => i.title === 'Titre' && i.year === 2020);
+  assert.deepStrictEqual(twice.files.map((f) => names.quality(f.name)), ['1080p · MULTI', '4K · HDR · MULTI']);
+  assert.strictEqual(items.length, 4);
+  assert.deepStrictEqual(library.themes(items.find((i) => i.year === 2008)), ['Titre Saga']);
+  assert.deepStrictEqual(library.themes(items.find((i) => i.year === 1987)), ['Le Heros Complete Collection']);
+  assert.strictEqual(names.sagaName('Titre Original Trilogy (1977-83) BD'), 'Titre Original Trilogy');
+  assert.strictEqual(names.sagaName('Action'), '');
 });
 
 test('TMDB : on ne retient qu’un résultat qui correspond', () => {

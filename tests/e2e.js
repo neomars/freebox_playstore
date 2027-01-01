@@ -42,17 +42,18 @@ const shots = process.argv[2];
   await page.click('#connect');
   await page.waitForSelector('#rows .row h2:has-text("Drame")');
   const titles = await rows();
-  for (const t of ['Ajouts récents', 'Films', 'Séries', 'Drame', 'Vidéos', 'Musique', 'Photos', 'Documents']) assert.ok(titles.includes(t), 'rangée absente : ' + t + ' / ' + titles);
+  for (const t of ['Ajouts récents', 'Films', 'Séries', 'Drame', 'Veilleurs Saga', 'Vidéos', 'Musique', 'Photos', 'Documents']) assert.ok(titles.includes(t), 'rangée absente : ' + t + ' / ' + titles);
 
   const items = await page.evaluate(() => FB.ui.items().map((i) => [i.kind, i.title, i.files.length]));
-  assert.deepStrictEqual(items.filter((i) => i[0] === 'movie').map((i) => i[1]), ['Le Phare oublié', 'Nuit polaire']);
+  assert.deepStrictEqual(items.filter((i) => i[0] === 'movie').map((i) => i[1]),
+    ['Le Phare oublié', 'Nuit polaire', 'Quai d\'en face', 'Veilleurs', 'Veilleurs 2']);
   assert.deepStrictEqual(items.filter((i) => i[0] === 'series'), [['series', 'Les Arpenteurs', 3]]);
   assert.deepStrictEqual(items.filter((i) => i[0] === 'photo').map((i) => i[1]).sort(), ['IMG_0001', 'plage à midi']);
-  assert.strictEqual(items.filter((i) => i[0] === 'video').length, 1);
+  assert.strictEqual(items.filter((i) => i[0] === 'video').length, 2);
   assert.strictEqual(items.filter((i) => i[0] === 'pdf').length, 1);
   const night = await page.evaluate(() => FB.ui.items().find((i) => i.title === 'Nuit polaire'));
   assert.deepStrictEqual(night.genres, ['Aventure', 'Thriller']);
-  assert.strictEqual(night.files[0].size, '4,2 Go');
+  assert.deepStrictEqual(night.files.map((f) => f.size), ['4,2 Go', '12,4 Go']);   // deux versions, la 1080p d'abord
   assert.strictEqual(night.files[0].subs.length, 1);
   assert.strictEqual(night.files[0].subs[0].lang, 'fr');
 
@@ -70,6 +71,7 @@ const shots = process.argv[2];
   await key('Enter');
   assert.strictEqual(await screen(), 'details');
   assert.match(await page.textContent('#detailsText'), /boussole/);
+  assert.deepStrictEqual(await page.$$eval('#episodes .n', (l) => l.map((e) => e.textContent)), ['1080p · MULTI', '4K · HDR · MULTI']);
   await shot('3-fiche');
   await key('Escape');
   assert.strictEqual(await screen(), 'home');
@@ -123,10 +125,22 @@ const shots = process.argv[2];
 
   // réglages, puis relance : la bibliothèque mémorisée revient sans repasser par la connexion
   await page.click('#topbar button:has-text("Réglages")');
-  assert.match(await page.textContent('#libraryInfo'), /2 films, 1 série/);
+  assert.match(await page.textContent('#libraryInfo'), /5 films, 1 série/);
   await page.reload();
   await page.waitForSelector('#rows .card');
   assert.strictEqual(await screen(), 'home');
+
+  // le lecteur ne doit pas enchaîner les versions d'un film
+  await key('Escape');
+  await page.evaluate(() => { window.played = []; const play = FB.platform.play; FB.platform.play = (list) => { window.played.push(list); FB.platform.play = play; }; });
+  await page.click('#rows .card[title="Nuit polaire"]');
+  await key('Enter');
+  assert.deepStrictEqual(await page.evaluate(() => window.played[0].items.map((i) => i.title)), ['Nuit polaire']);
+  await key('Escape');
+
+  // un titre qui ressemble à une taille ne remplace pas celle de la colonne
+  assert.strictEqual(await page.evaluate(() => FB.freebox.parseListing('<table><tr><td><a href="./Les%202%20o.mkv"><div></div></a></td>'
+    + '<td><a href="./Les%202%20o.mkv">Les 2 o.mkv</a></td><td>1,5 Go</td></tr></table>', location.origin + '/share/X/', location.origin + '/share/X/')[0].size), '1,5 Go');
 
   // autre forme de page possible : des liens en « ?chemin=… », un fil d'Ariane et des en-têtes de tri
   const listed = await page.evaluate(() => {

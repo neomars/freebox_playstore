@@ -2,7 +2,7 @@
 
 Application **Fire TV** (Fire OS) qui affiche le contenu d'un **lien de partage Freebox** comme une vidéothèque : jaquettes, résumés, thèmes, rangées à parcourir à la télécommande et recherche. Les films, séries et musiques sont lus sur la télé, les photos et les PDF affichés.
 
-> **État.** L'interface est essayée dans un navigateur sur un faux partage. L'application n'a pas encore été essayée sur un vrai téléviseur, et la lecture d'une vraie page de partage Freebox reste à vérifier (voir « Si rien ne s'affiche »).
+> **État.** L'interface est essayée dans un navigateur sur un faux partage, et la lecture de la page suit la mise en page des partages Freebox OS. L'application n'a pas encore été essayée sur un vrai téléviseur.
 
 ## Se connecter à un partage
 
@@ -25,7 +25,8 @@ Le lien de partage donne accès à vos fichiers à qui le connaît : ne le publi
 ## Ce que montre l'application
 
 - **Films**, **Séries** (épisodes regroupés), **Vidéos** personnelles, **Musique** (un album par dossier), **Photos** (avec diaporama), **Documents** PDF ;
-- des rangées **Reprendre la lecture**, **Ajouts récents**, puis une par thème ;
+- des rangées **Reprendre la lecture**, **Ajouts récents**, puis une par thème et par **saga** (dossier nommé « … Saga », « … Trilogy », « … Collection », « … Intégrale ») ;
+- une seule fiche quand un film existe en **plusieurs versions** (même titre, même année) : on choisit la version dans la fiche, la 1080p étant proposée d'abord ;
 - une **recherche** par titre, genre, année ou dossier, sans se soucier des accents.
 
 Les titres, années, saisons et épisodes sont tirés des noms de fichiers et de dossiers, y compris les noms techniques (`Titre.2023.MULTi.1080p.WEB.H265`).

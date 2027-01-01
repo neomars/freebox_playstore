@@ -98,7 +98,7 @@
     b.appendChild(art);
     b.appendChild(el('span', 'label', item.title));
     if (item.kind === 'movie' || item.kind === 'video') {
-      const p = progressOf(item.files[0]);
+      const p = progressOf(item.files[nextUp(item)]);
       if (resumable(p) && p.duration) {
         const bar = el('span', 'bar');
         const fill = el('i');
@@ -123,6 +123,7 @@
     if (themes.length) parts.push(themes.slice(0, 3).join(', '));
     if (item.kind === 'series') parts.push(item.files.length + (item.files.length > 1 ? ' épisodes' : ' épisode'));
     if (item.kind === 'album') parts.push(item.files.length + (item.files.length > 1 ? ' titres' : ' titre'));
+    if (item.kind === 'movie' && item.files.length > 1) parts.push(item.files.length + ' versions');
     if (size(item)) parts.push(size(item));
     return parts.join(' · ');
   }
@@ -151,6 +152,8 @@
         groups.get(t).push(it);
       }
     }
+    // une saga se regarde dans l'ordre des sorties
+    for (const [theme, l] of groups) if (l.every((i) => i.saga === theme)) l.sort((a, b) => (a.year || 0) - (b.year || 0));
     return Array.from(groups).sort((a, b) => a[0].localeCompare(b[0], 'fr'));
   }
 
@@ -305,16 +308,28 @@
     else openDetails(item);
   }
 
+  const sameEpisode = (a, b) => a.season === b.season && a.episode === b.episode;
+
+  /** ce que le lecteur enchaîne : les épisodes ou les pistes ; jamais les versions d'un film, ni deux fois un épisode */
+  function queue(item, index) {
+    const chosen = item.files[index];
+    if (item.kind === 'album') return item.files;
+    if (item.kind !== 'series') return [chosen];
+    const others = item.files.filter((f, i) => !sameEpisode(f, chosen) && item.files.findIndex((g) => sameEpisode(f, g)) === i);
+    return others.concat(chosen).sort((a, b) => a.season - b.season || a.episode - b.episode);
+  }
+
   function play(item, index, fromStart) {
     const progress = FB.platform.storage.get(PROGRESS) || {};
     const p = progress[item.files[index].url];
+    const files = queue(item, index);
     FB.platform.play({
       audio: item.kind === 'album',
-      index,
+      index: files.indexOf(item.files[index]),
       position: !fromStart && resumable(p) ? p.position : 0,
-      items: item.files.map((f) => ({
+      items: files.map((f) => ({
         url: f.url,
-        title: item.files.length > 1 ? item.title + ' — ' + f.title : item.title,
+        title: item.kind === 'series' || item.kind === 'album' ? item.title + ' — ' + f.title : item.title,
         art: item.poster || '',
         subs: f.subs || [],
       })),
@@ -341,7 +356,11 @@
     let best = -1;
     item.files.forEach((f, i) => { if (progress[f.url] && (best < 0 || progress[f.url].at > progress[item.files[best].url].at)) best = i; });
     if (best < 0) return 0;
-    return resumable(progress[item.files[best].url]) ? best : Math.min(best + 1, item.files.length - 1);
+    // un film : la version déjà choisie
+    if (item.kind === 'movie' || resumable(progress[item.files[best].url])) return best;
+    let next = best + 1;
+    while (item.kind === 'series' && next < item.files.length && sameEpisode(item.files[next], item.files[best])) next++;
+    return next < item.files.length ? next : best;
   }
 
   function renderDetails() {
@@ -376,8 +395,9 @@
     if (item.files.length > 1) {
       item.files.forEach((f, i) => {
         const b = el('button');
-        b.appendChild(el('span', 'n', item.kind === 'series' ? f.title : String(i + 1)));
-        b.appendChild(el('span', 't', item.kind === 'series' ? f.name : f.title));
+        const movie = item.kind === 'movie';
+        b.appendChild(el('span', movie ? 'n wide' : 'n', item.kind === 'series' ? f.title : movie ? FB.names.quality(f.name) || 'Version ' + (i + 1) : String(i + 1)));
+        b.appendChild(el('span', 't', item.kind === 'series' || movie ? f.name : f.title));
         b.appendChild(el('span', 's', f.size || ''));
         b.addEventListener('click', () => play(item, i, false));
         const li = el('li');

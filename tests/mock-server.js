@@ -1,6 +1,6 @@
 /* Faux partage Freebox et faux TMDB pour les essais sur ordinateur : node tests/mock-server.js
    puis ouvrir http://localhost:8123/ et saisir « localhost », « DEMO », port 8123.
-   La page de partage imite l'aspect de celle de Freebox OS (tableau Nom, Taille, Date) ; son code réel peut différer. */
+   La page de partage reprend la mise en page de celle de Freebox OS, avec un contenu entièrement inventé. */
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -44,20 +44,29 @@ const TREE = {
   'Les.Arpenteurs.S01.MULTi.1080p.WEB.H265-DEMO': { 'Les.Arpenteurs.S01E01.mkv': '900 Mo', 'Les.Arpenteurs.S01E02.mkv': '910 Mo' },
   'Les.Arpenteurs.S02E01.MULTi.1080p.WEBRip.AV1-DEMO': { 'Les.Arpenteurs.S02E01.MULTi.1080p.WEBRip.AV1-DEMO.mkv': '700 Mo' },
   Musique: { "Fanfare d'été": { '01 - Ouverture.mp3': '5 Mo', '02 - Marée haute.mp3': '6 Mo', 'cover.png': '40 Ko' } },
-  Vacances: { 'IMG_0001.png': '2 Mo', 'plage à midi.png': '3 Mo', 'VID_20240801_120000.mp4': '120 Mo' },
+  Vacances: { 'IMG_0001.png': '2 Mo', 'plage à midi.png': '3 Mo', 'VID_20240801_120000.mp4': '120 Mo', 'repetition_chorale.mov': '15 Mo' },
+  'Veilleurs Saga 2001-2004 BR': { 'Veilleurs.2001.1080p.mkv': '2 Go', 'Veilleurs.2.2004.1080p.mkv': '2,1 Go' },
+  'Nuit.Polaire.2023.MULTi.2160p.4K Light.HDR.x265-DEMO.mkv': '12,4 Go',
+  "Quai d'en face (2019).mp4": '800 Mo',
   'Notice lave-linge.pdf': '300 Ko',
   'A lire.txt': '1 Ko',
 };
 
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-function listing(node, url, where) {
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+/* comme Freebox OS : liens relatifs « ./ », un lien sur l'icône et un sur le nom, ligne d'en-tête sans thead */
+function listing(node, where) {
   const rows = Object.entries(node).map(([name, v]) => {
     const folder = typeof v === 'object';
-    return '<tr><td><i class="icon ' + (folder ? 'folder' : 'file') + '"></i></td><td><a href="' + esc(url + encodeURIComponent(name) + (folder ? '/' : '')) + '">' + esc(name)
-      + '</a></td><td>' + (folder ? '' : v) + '</td><td>08/03/2024<br>08:48:16</td></tr>';
+    const href = esc('./' + encodeURIComponent(name) + (folder ? '/' : ''));
+    return '<tr>\n<td><a href="' + href + '"><div class="file-icon-sprite-default file-icon-' + (folder ? 'inode file-icon-inode_directory' : 'video') + '"></div></a></td>\n'
+      + '<td><a href="' + href + '">' + esc(name) + '</a></td>\n<td style="text-align: right;">' + (folder ? '' : v) + '</td>\n'
+      + '<td style="text-align: center;">08/03/2024 08:48:16</td>\n</tr>';
   });
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Freebox OS</title></head><body><h3>Contenu de ' + esc(where) + '</h3><table><thead><tr><th></th><th>Nom</th><th>Taille</th><th>Date de modification</th></tr></thead><tbody>'
-    + rows.join('') + '</tbody></table></body></html>';
+  const title = 'Contenu de ' + esc(where);
+  return '<!doctype html><html lang="fr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /><title>Freebox OS :: ' + title + '</title></head>'
+    + '<body class="login"><div id="content"><div class="fbxos-logo freeboxos"></div><div id="login-form"><div id="fsContent">\n<h1>' + title + '</h1>\n<table>\n'
+    + '<tr style="border: 1px solid black;"><th style="width: 20px;"></th><th>Nom</th><th>Taille</th><th>Date de modification</th></tr>\n' + rows.join('\n')
+    + '\n</table></div></div>\n<div class="infos"><a href="https://www.free.fr/freebox/" target="_blank">Partagé sur ma Freebox</a></div></div></body></html>';
 }
 
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
@@ -89,7 +98,7 @@ function handler(req, res) {
     let node = TREE;
     for (const p of parts) node = node && Object.prototype.hasOwnProperty.call(node, p) ? node[p] : undefined;
     if (node === undefined) return send(404, 'text/plain', 'absent');
-    if (typeof node === 'object') return send(200, 'text/html; charset=utf-8', listing(node, u.pathname.replace(/\/?$/, '/'), '/' + parts.join('/')));
+    if (typeof node === 'object') return send(200, 'text/html; charset=utf-8', listing(node, '/' + parts.join('/')));
     const name = parts[parts.length - 1];
     if (name.endsWith('.nfo')) return send(200, 'application/octet-stream', NFO);
     if (name.endsWith('.png')) return send(200, 'image/png', png(320, 200, [60 + name.length * 9, 110, 90]));

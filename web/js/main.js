@@ -88,7 +88,8 @@
       showFailure('Rien à afficher', why, result.sample);
       return;
     }
-    storage.set(LIBRARY, { url: c.url, files: result.files });
+    // seuls les fichiers affichables sont gardés : un gros dossier d'autres fichiers ne remplit pas la mémoire
+    storage.set(LIBRARY, { url: c.url, files: result.files.filter((f) => f.type || FB.names.typeOf(f.name)) });
     if (silent) { FB.ui.setItems(items); FB.ui.notice(''); } else FB.ui.openHome(items);
     let warning = '';
     if (result.errors) warning = result.errors + ' dossier(s) illisible(s).';
@@ -104,7 +105,7 @@
       onItem: (item) => { if (mine === run) FB.ui.updateItem(item); },
     });
     if (mine !== run) return;
-    FB.ui.setItems(items);   // les rangées par genre
+    FB.ui.setItems(FB.library.merge(items));   // rangées par genre ; deux noms d'un même film se rejoignent
     const noKey = !c.key && items.some((i) => (i.kind === 'movie' || i.kind === 'series') && !i.summary)
       ? 'Ajoutez une clé TMDB (Réglages) pour les jaquettes et les résumés.' : '';
     FB.ui.notice(res.error || warning || noKey, 8000);

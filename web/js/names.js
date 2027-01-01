@@ -31,9 +31,18 @@
   /* mentions qui peuvent être des mots d'un titre : retirées seulement en fin de titre et écrites en majuscules */
   const WEAK = /^(FRENCH|VF|VF2|VO|WEB|DVD|AAC|EXTENDED|UNRATED|REMASTERED|PROPER|REPACK|COMPLETE|INTEGRALE|CUSTOM|AMZN|NF|DSNP)$/;
 
+  /* dans un nom qui a aussi des espaces, un morceau à plusieurs points (« Titre.2018.1080p ») se découpe,
+     sauf un sigle (« L.A. ») ; de même un long enchaînement de traits d'union */
+  function split(chunk) {
+    const parts = chunk.split('.').filter(Boolean);
+    if (chunk.split('.').length > 2 && parts.length > 1 && parts.some((p) => p.length > 1)) return parts.join(' ');
+    return chunk.split('-').length > 3 ? chunk.replace(/-+/g, ' ') : chunk;
+  }
+
   function tokens(s) {
-    let t = String(s || '').replace(/\[[^\]]*\]|\{[^}]*\}/g, ' ').replace(/^\s*www\.\S+\s*-\s*/i, '');
-    t = /\s/.test(t.trim()) ? t.replace(/_+/g, ' ') : t.replace(/[._]+/g, ' ');
+    let t = String(s || '').replace(/\[[^\]]*\]|\{[^}]*\}/g, ' ').replace(/^\s*www\.\S+\s*-\s*/i, '')
+      .replace(/^\d{4}-\d{2}-\d{2}[ _]+(?=\D)/, '');   // date de téléchargement mise devant le titre
+    t = t.replace(/\s/.test(t.trim()) ? /_+/g : /[._]+/g, ' ').split(/\s+/).map(split).join(' ');
     return t.replace(/([()])/g, ' $1 ').split(/\s+/).filter(Boolean);
   }
 
@@ -67,8 +76,34 @@
   /** vidéo d'appareil photo ou de téléphone : on ne lui cherche pas de jaquette de film */
   function isPersonal(name) {
     const b = baseOf(name);
-    return /^(img|vid|mov|pxl|dsc|dscn|dscf|mvi|gopr|gh\d|gx\d)[ _-]?\d/i.test(b) || /^\d{4}[-_.]?\d{2}[-_.]?\d{2}([ _-]|$)/.test(b)
-      || /^whatsapp (video|image)/i.test(b) || /^(0\d+|\d{5,})$/.test(b) || /^(mts|3gp)$/.test(extOf(name));
+    if (/^(img|vid|mov|pxl|dsc|dscn|dscf|mvi|gopr|gh\d|gx\d)[ _-]?\d/i.test(b) || /^whatsapp (video|image)/i.test(b)
+      || /^\d{4}[-_.]?\d{2}[-_.]?\d{2}([ _.-]+\d{2}[-_.h]?\d{2}.*)?$/.test(b) || /^(0\d+|\d{5,})$/.test(b) || /^(mts|3gp)$/.test(extOf(name))) return true;
+    // « 2022-06-08_Titre 4K VOSTFR » est un film téléchargé, pas un souvenir
+    if (tokens(b).some((w) => STRONG.test(w))) return false;
+    return /^\d{4}[-_.]?\d{2}[-_.]?\d{2}[ _-]/.test(b) || (extOf(name) === 'mov' && !cleanTitle(b).year);
+  }
+
+  const SAGA = /\b(saga|collection|trilogy|trilogie|quadrilogy|quadrilogie|pr[eé]logie|int[eé]grale|anthology|anthologie)\b/i;
+
+  /** dossier d'une suite de films (« Titre Saga 1999-2005 BR ») : son nom sans les années ni les mentions techniques */
+  function sagaName(folder) {
+    if (!SAGA.test(String(folder || '').replace(/[._]+/g, ' '))) return '';
+    const list = tokens(folder);
+    const cut = list.findIndex((w, i) => i > 0 && (/^(19|20)\d\d(-\d{2,4})?$/.test(w) || STRONG.test(w)));
+    const words = list.slice(0, cut < 0 ? list.length : cut);
+    while (words.length > 1 && /^[-–—:,(.]+$/.test(words[words.length - 1])) words.pop();
+    return words.join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+  }
+
+  /** ce qui distingue deux versions d'un même film : « 4K · HDR · MULTI » */
+  function quality(name) {
+    const t = ' ' + norm(baseOf(name)) + ' ';
+    const has = (words) => new RegExp(' (' + words + ') ').test(t);
+    return [
+      has('2160p|4k|4klight|uhd') ? '4K' : has('1080p|1080i') ? '1080p' : has('720p') ? '720p' : '',
+      has('hdr|hdr10|hdr10plus|dv') ? 'HDR' : '',
+      has('multi') ? 'MULTI' : has('vostfr') ? 'VOSTFR' : has('french|truefrench|vf|vf2|vff|vfq|vfi') ? 'FR' : '',
+    ].filter(Boolean).join(' · ');
   }
 
   const episodeMark = (text) => {
@@ -122,6 +157,6 @@
     return { title: out.title, year: out.year, season: null, episode: null };
   }
 
-  FB.names = { extOf, baseOf, typeOf, isKnownFile, norm, cleanTitle, parseVideo, isPersonal, looksLikeRelease };
+  FB.names = { extOf, baseOf, typeOf, isKnownFile, norm, cleanTitle, parseVideo, isPersonal, looksLikeRelease, sagaName, quality };
   if (typeof module !== 'undefined' && module.exports) module.exports = FB.names;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -90,6 +90,7 @@ h2 { font-size: 17px; font-weight: 600; }
 #episodes button { display: flex; width: 100%; text-align: left; margin-bottom: 5px; padding: 6px 12px; text-shadow: none; background: rgba(44,44,54,.85); }
 #episodes button:focus { background: #fff; }
 #episodes .n { flex: 0 0 86px; font-weight: 700; }
+#episodes .n.wide { flex-basis: 150px; }
 #episodes .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #episodes .s { margin-left: 12px; opacity: .7; }
 
