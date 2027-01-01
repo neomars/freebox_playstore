@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('assert');
 
 require('../web/js/names.js');
+const display = require('../web/js/display.js');
 const freebox = require('../web/js/freebox.js');
 const library = require('../web/js/library.js');
 const metadata = require('../web/js/metadata.js');
@@ -89,6 +90,24 @@ test('versions d’un même film réunies, sagas rangées ensemble', () => {
   assert.deepStrictEqual(library.themes(items.find((i) => i.year === 1987)), ['Le Heros Complete Collection']);
   assert.strictEqual(names.sagaName('Titre Original Trilogy (1977-83) BD'), 'Titre Original Trilogy');
   assert.strictEqual(names.sagaName('Action'), '');
+});
+
+test('écran : la version proposée d’abord et les avertissements', () => {
+  const files = ['T.2020.720p.mkv', 'T.2020.1080p.x264.mkv', 'T.2020.2160p.x265.mkv', 'T.2020.2160p.HDR.x265.mkv', 'T.2020.mkv'];
+  const order = (screen) => { display.set(screen); return files.slice().sort(display.compare); };
+  const video = { avc: 2160, hevc: 2160, av1: 0 };
+  assert.deepStrictEqual(order({ width: 3840, height: 2160, hdr: ['hdr10'], video }), [files[3], files[2], files[1], files[0], files[4]]);
+  assert.strictEqual(order({ width: 3840, height: 2160, hdr: [], video })[0], files[2]);
+  assert.deepStrictEqual(order({ width: 1920, height: 1080, hdr: [], video }), [files[1], files[0], files[4], files[2], files[3]]);
+  assert.strictEqual(order({ width: 1280, height: 720, hdr: null, video: null })[0], files[0]);
+
+  // télé 4K, mais appareil limité au 1080p
+  assert.strictEqual(order({ width: 3840, height: 2160, hdr: null, video: { avc: 1080, hevc: 1080, av1: 0 } })[0], files[1]);
+  assert.match(display.problem(files[2]), /la 4K/);
+  assert.match(display.problem('T.1080p.AV1.mkv'), /l’AV1/);
+  assert.strictEqual(display.problem(files[1]), '');
+  display.set({ width: 1920, height: 1080, hdr: null, video: null });
+  assert.strictEqual(display.problem(files[2]), '');
 });
 
 test('TMDB : on ne retient qu’un résultat qui correspond', () => {

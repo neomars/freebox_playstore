@@ -376,12 +376,13 @@
     chips.textContent = '';
     FB.library.themes(item).forEach((t) => chips.appendChild(el('span', '', t)));
     $('detailsText').textContent = item.summary || (item.files.length === 1 ? item.files[0].name : '');
-
     const actions = $('detailsActions');
     const list = $('episodes');
     actions.textContent = '';
     list.textContent = '';
     const index = item.files.length > 1 ? nextUp(item) : 0;
+    // le fichier que « Lecture » va lancer convient-il à cet appareil ?
+    $('detailsWarning').textContent = item.kind === 'album' ? '' : FB.display.problem(item.files[index].name);
     const p = progressOf(item.files[index]);
     const label = item.kind === 'series' ? ' ' + item.files[index].title : '';
     if (resumable(p)) {
@@ -396,7 +397,7 @@
       item.files.forEach((f, i) => {
         const b = el('button');
         const movie = item.kind === 'movie';
-        b.appendChild(el('span', movie ? 'n wide' : 'n', item.kind === 'series' ? f.title : movie ? FB.names.quality(f.name) || 'Version ' + (i + 1) : String(i + 1)));
+        b.appendChild(el('span', movie ? 'n wide' : 'n', item.kind === 'series' ? f.title : movie ? (FB.names.quality(f.name) || 'Version ' + (i + 1)) + (FB.display.problem(f.name) ? ' ⚠' : '') : String(i + 1)));
         b.appendChild(el('span', 't', item.kind === 'series' || movie ? f.name : f.title));
         b.appendChild(el('span', 's', f.size || ''));
         b.addEventListener('click', () => play(item, i, false));

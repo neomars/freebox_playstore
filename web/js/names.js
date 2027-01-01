@@ -95,13 +95,27 @@
     return words.join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
   }
 
+  /** ce que le nom d'un fichier vidéo dit de son image : définition (0 si rien), HDR, format de compression */
+  function traits(name) {
+    const t = ' ' + norm(baseOf(name)) + ' ';
+    const has = (words) => new RegExp(' (' + words + ') ').test(t);
+    const hdr10 = has('hdr|hdr10|hdr10plus');
+    const dv = has('dv|dovi|dolby vision');
+    return {
+      res: has('2160p|4k|4klight|uhd') ? 2160 : has('1080p|1080i') ? 1080 : has('720p') ? 720 : 0,
+      hdr10, dv, hdr: hdr10 || dv,
+      codec: has('x265|h265|h 265|hevc') ? 'hevc' : has('x264|h264|h 264|avc') ? 'avc' : has('av1') ? 'av1' : '',
+    };
+  }
+
   /** ce qui distingue deux versions d'un même film : « 4K · HDR · MULTI » */
   function quality(name) {
     const t = ' ' + norm(baseOf(name)) + ' ';
     const has = (words) => new RegExp(' (' + words + ') ').test(t);
+    const q = traits(name);
     return [
-      has('2160p|4k|4klight|uhd') ? '4K' : has('1080p|1080i') ? '1080p' : has('720p') ? '720p' : '',
-      has('hdr|hdr10|hdr10plus|dv') ? 'HDR' : '',
+      q.res === 2160 ? '4K' : q.res ? q.res + 'p' : '',
+      q.hdr ? 'HDR' : '',
       has('multi') ? 'MULTI' : has('vostfr') ? 'VOSTFR' : has('french|truefrench|vf|vf2|vff|vfq|vfi') ? 'FR' : '',
     ].filter(Boolean).join(' · ');
   }
@@ -157,6 +171,6 @@
     return { title: out.title, year: out.year, season: null, episode: null };
   }
 
-  FB.names = { extOf, baseOf, typeOf, isKnownFile, norm, cleanTitle, parseVideo, isPersonal, looksLikeRelease, sagaName, quality };
+  FB.names = { extOf, baseOf, typeOf, isKnownFile, norm, cleanTitle, parseVideo, isPersonal, looksLikeRelease, sagaName, traits, quality };
   if (typeof module !== 'undefined' && module.exports) module.exports = FB.names;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,7 +26,7 @@ Le lien de partage donne accès à vos fichiers à qui le connaît : ne le publi
 
 - **Films**, **Séries** (épisodes regroupés), **Vidéos** personnelles, **Musique** (un album par dossier), **Photos** (avec diaporama), **Documents** PDF ;
 - des rangées **Reprendre la lecture**, **Ajouts récents**, puis une par thème et par **saga** (dossier nommé « … Saga », « … Trilogy », « … Collection », « … Intégrale ») ;
-- une seule fiche quand un film existe en **plusieurs versions** (même titre, même année) : on choisit la version dans la fiche, la 1080p étant proposée d'abord ;
+- une seule fiche quand un film existe en **plusieurs versions** (même titre, même année) : on choisit la version dans la fiche, celle qui convient à la télé étant proposée d'abord (voir plus bas) ;
 - une **recherche** par titre, genre, année ou dossier, sans se soucier des accents.
 
 Les titres, années, saisons et épisodes sont tirés des noms de fichiers et de dossiers, y compris les noms techniques (`Titre.2023.MULTi.1080p.WEB.H265`).
@@ -38,6 +38,17 @@ Dans cet ordre :
 1. **les fichiers posés à côté du film** dans le partage : `Film.jpg` ou `poster.jpg` (jaquette), `fanart.jpg` (fond), `Film.nfo` au format Kodi (titre, résumé, genres) ;
 2. **The Movie Database (TMDB)**, en français, pour les films et les séries, si vous saisissez une clé. Elle est gratuite : créez un compte sur [themoviedb.org](https://www.themoviedb.org/), puis *Paramètres → API*. La « clé d'API » et le « jeton d'accès en lecture » conviennent tous deux. Les titres des films sont alors envoyés à TMDB ;
 3. à défaut, une affiche composée avec le titre, et le nom du dossier comme thème.
+
+## Adaptation à la télé
+
+Au lancement, l'application demande à l'appareil la définition de la télé, ses formats HDR et ce qu'il sait décoder (H.264, HEVC, AV1). Le résultat se lit dans **Réglages**.
+
+- **Versions d'un film** : sur une télé 4K la version 4K est proposée d'abord, sur une télé 1080p la version 1080p ; le HDR est préféré seulement si la télé l'affiche.
+- **Avertissement** dans la fiche si l'appareil ne sait pas décoder le fichier (4K ou AV1 sur un modèle qui ne les gère pas).
+- **Film en 4K** : le lecteur demande à la télé de passer en 4K (l'écran peut clignoter un instant). Pas sur Fire OS 5.
+- **Interface** : même mise en page en 720p, 1080p ou 4K, agrandie à la taille de l'écran.
+
+La définition est lue dans le nom du fichier (`2160p`, `4K`, `1080p`, `x265`, `HDR`…).
 
 ## Commandes
 

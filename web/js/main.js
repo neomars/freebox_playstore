@@ -111,7 +111,11 @@
     FB.ui.notice(res.error || warning || noKey, 8000);
   }
 
+  /** ce que la télé sait faire, relu au lancement et à l'ouverture des réglages */
+  const detectScreen = () => FB.display.set(platform.screenInfo());
+
   function start() {
+    detectScreen();
     const c = config();
     if (!c || !c.url) { openSetup(false); return; }
     const cached = storage.get(LIBRARY);
@@ -133,6 +137,8 @@
     $('libraryInfo').textContent = [count('movie', 'film', 'films'), count('series', 'série', 'séries'), count('video', 'vidéo', 'vidéos'),
       count('album', 'album', 'albums'), count('photo', 'photo', 'photos'), count('pdf', 'document', 'documents')].filter(Boolean).join(', ')
       + (c.key ? ' · clé TMDB renseignée' : ' · pas de clé TMDB');
+    detectScreen();
+    $('screenInfo').textContent = FB.display.describe();
     FB.ui.open('settings');
     FB.nav.focusDefault();
   }

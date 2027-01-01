@@ -42,8 +42,19 @@
 
   const fetchPage = (url, asText) => (bridge ? ask((id) => bridge.fetchPage(id, url, !!asText)) : browserFetch(url, asText));
 
+  /** écran et décodeurs : demandés à l'application ; dans un navigateur, ceux de l'ordinateur */
+  function screenInfo() {
+    try {
+      if (window.FB_TEST && window.FB_TEST.screen) return window.FB_TEST.screen;
+      if (bridge) return JSON.parse(bridge.screenInfo());
+      const ratio = window.devicePixelRatio || 1;
+      return { width: Math.round(window.screen.width * ratio), height: Math.round(window.screen.height * ratio), hdr: null, video: null };
+    } catch (e) { return null; }
+  }
+
   FB.platform = {
     native: !!bridge,
+    screenInfo,
     storage,
     done,
     fetchPage,

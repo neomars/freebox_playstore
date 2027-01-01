@@ -139,9 +139,8 @@
     return merge(items);
   }
 
-  /* version proposée d'abord : celle que toutes les Fire TV savent lire */
-  const RANK = { '1080p': 0, '720p': 1, '4K': 3 };
-  const rank = (f) => { const r = RANK[FB.names.quality(f.name).split(' · ')[0]]; return r === undefined ? 2 : r; };
+  /* la version proposée d'abord est celle qui convient le mieux à la télé (display.js) */
+  const preferred = (a, b) => (FB.display ? FB.display.compare(a.name, b.name) : 0) || byName(a, b);
 
   /** plusieurs fichiers d'un même film (même titre, même année) : une seule fiche, les versions au choix */
   function merge(items) {
@@ -151,7 +150,7 @@
       const id = FB.names.norm(item.title) + '|' + item.year;
       const first = movies.get(id);
       if (!first) { movies.set(id, item); return true; }
-      first.files = first.files.concat(item.files).sort((a, b) => rank(a) - rank(b) || byName(a, b));
+      first.files = first.files.concat(item.files).sort(preferred);
       for (const k of ['theme', 'saga', 'summary', 'poster', 'backdrop', 'nfo']) if (!first[k]) first[k] = item[k];
       if (!first.genres.length) first.genres = item.genres;
       first.added = Math.max(first.added, item.added);

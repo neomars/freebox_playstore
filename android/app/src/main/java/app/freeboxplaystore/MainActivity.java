@@ -84,6 +84,7 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setSupportZoom(false);
         s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);   // la page (960 de large) remplit l'écran, quelle que soit sa définition
         s.setTextZoom(100);
         userAgent = s.getUserAgentString();
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
@@ -130,6 +131,12 @@ public class MainActivity extends Activity {
     }
 
     private final class Bridge {
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public String screenInfo() {
+            return Screen.describe(getWindowManager().getDefaultDisplay()).toString();
+        }
+
         @JavascriptInterface
         public void fetchPage(String id, String url, boolean asText) {
             network.execute(() -> reply(id, Http.fetchPage(url, asText, userAgent).toString()));

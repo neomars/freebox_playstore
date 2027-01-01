@@ -17,7 +17,9 @@ const shots = process.argv[2];
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => { window.FB_TEST = { tmdbBase: '/tmdb/3', imageBase: '/tmdb/img' }; });
+  const television = (width, height, hdr) => ({ width, height, hdr, video: { avc: 2160, hevc: 2160, av1: 0 } });
+  const prepare = (p, screenInfo) => p.addInitScript((s) => { window.FB_TEST = { tmdbBase: '/tmdb/3', imageBase: '/tmdb/img', screen: s }; }, screenInfo);
+  await prepare(page, television(1920, 1080, []));
 
   const shot = async (name) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: path.join(shots, name + '.png') }); } };
   const key = async (k, n = 1) => { for (let i = 0; i < n; i++) await page.keyboard.press(k); };
@@ -150,6 +152,32 @@ const shots = process.argv[2];
     return FB.freebox.parseListing(html, location.origin + '/share/X/', location.origin + '/share/X/').map((e) => [e.name, e.size, e.maybeFolder, e.date > 0]);
   });
   assert.deepStrictEqual(listed, [['Dossier', '', true, true], ['film.mkv', '1,5 Go', false, false]]);
+
+  assert.deepStrictEqual(errors, []);
+
+  // télé 4K HDR : la version 4K passe devant, et les réglages disent ce qui a été détecté
+  const uhd = await (await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: shots ? 2 : 1 })).newPage();
+  uhd.on('pageerror', (e) => errors.push(e.message));
+  await prepare(uhd, television(3840, 2160, ['hdr10', 'dv']));
+  await uhd.goto('http://127.0.0.1:' + port + '/');
+  await uhd.fill('#fFreebox', '127.0.0.1');
+  await uhd.fill('#fShare', 'DEMO');
+  await uhd.fill('#fPort', port);
+  await uhd.click('#connect');
+  await uhd.waitForSelector('#rows .card');
+  const versions = await uhd.evaluate(() => FB.ui.items().find((i) => i.files.length > 1 && i.kind === 'movie').files.map((f) => f.size));
+  assert.deepStrictEqual(versions, ['12,4 Go', '4,2 Go']);
+  await uhd.click('#topbar button:has-text("Réglages")');
+  assert.match(await uhd.textContent('#screenInfo'), /3840 × 2160 \(4K\) · HDR10, Dolby Vision[\s\S]*AV1 non[\s\S]*d’abord : 4K/);
+  if (shots) await uhd.screenshot({ path: path.join(shots, '6-reglages-4k.png') });
+
+  // l'interface garde la même mise en page, agrandie, quelle que soit la définition de l'écran
+  for (const [width, height] of [[1280, 720], [1920, 1080], [3840, 2160]]) {
+    const tv = await (await browser.newContext({ viewport: { width, height }, isMobile: true })).newPage();
+    await tv.goto('http://127.0.0.1:' + port + '/');
+    const seen = await tv.evaluate(() => [window.innerWidth, window.innerHeight, Math.round(window.visualViewport.scale * 1000) / 1000]);
+    assert.deepStrictEqual(seen, [960, 540, Math.round((width / 960) * 1000) / 1000], width + ' × ' + height);
+  }
 
   assert.deepStrictEqual(errors, []);
   await browser.close();

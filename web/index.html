@@ -2,7 +2,8 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- toujours 960 de large : l'interface est agrandie à la taille de l'écran, quelle que soit sa définition -->
+  <meta name="viewport" content="width=960">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' https:; connect-src 'self' https://api.themoviedb.org; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Freebox Playstore</title>
@@ -57,6 +58,7 @@
         <p id="detailsMeta" class="meta"></p>
         <div id="detailsGenres" class="chips"></div>
         <p id="detailsText"></p>
+        <p id="detailsWarning" class="warning"></p>
         <div class="actions" id="detailsActions" data-row></div>
         <ol id="episodes"></ol>
       </div>
@@ -90,6 +92,7 @@
       <h1>Réglages</h1>
       <p id="shareInfo"></p>
       <p id="libraryInfo"></p>
+      <p id="screenInfo"></p>
       <div class="actions column">
         <button id="refresh" class="primary" data-default>Actualiser la bibliothèque</button>
         <button id="change">Changer de partage ou de clé TMDB</button>
@@ -105,6 +108,7 @@
   </section>
 
   <script src="js/names.js"></script>
+  <script src="js/display.js"></script>
   <script src="js/freebox.js"></script>
   <script src="js/library.js"></script>
   <script src="js/metadata.js"></script>

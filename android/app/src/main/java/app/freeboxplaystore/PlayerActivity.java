@@ -9,8 +9,10 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -28,6 +30,7 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.Tracks;
+import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -143,6 +146,11 @@ public class PlayerActivity extends Activity {
             }
 
             @Override
+            public void onVideoSizeChanged(VideoSize size) {
+                matchResolution(size.width, size.height);
+            }
+
+            @Override
             public void onPlayerError(PlaybackException error) {
                 showError(error);
             }
@@ -179,6 +187,32 @@ public class PlayerActivity extends Activity {
 
     private void showTitle(MediaItem item) {
         if (item != null && item.mediaMetadata.title != null) title.setText(item.mediaMetadata.title);
+    }
+
+    /**
+     * Une Fire TV dessine souvent tout en 1080p : pour un film plus grand (4K), on demande à la télé le mode qui lui
+     * correspond, à la même fréquence. Le système revient au mode habituel à la fermeture du lecteur.
+     */
+    @SuppressWarnings("deprecation")
+    private void matchResolution(int width, int height) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || width <= 0 || height <= 0) return;
+        Display display = getWindowManager().getDefaultDisplay();
+        Display.Mode current = display.getMode();
+        // 5 % de marge : 1088 lignes ne valent pas un changement de mode
+        if (width <= current.getPhysicalWidth() * 1.05 && height <= current.getPhysicalHeight() * 1.05) return;
+        Display.Mode best = current;
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (Math.abs(mode.getRefreshRate() - current.getRefreshRate()) > 0.1f) continue;
+            boolean bestFits = best.getPhysicalWidth() * 1.05 >= width;
+            boolean fits = mode.getPhysicalWidth() * 1.05 >= width;
+            // le plus petit mode assez grand ; à défaut, le plus grand
+            if (fits ? !bestFits || mode.getPhysicalWidth() < best.getPhysicalWidth()
+                    : !bestFits && mode.getPhysicalWidth() > best.getPhysicalWidth()) best = mode;
+        }
+        if (best.getModeId() == current.getModeId()) return;
+        WindowManager.LayoutParams params = getWindow().getAttributes();
+        params.preferredDisplayModeId = best.getModeId();
+        getWindow().setAttributes(params);
     }
 
     /** pochette de l'album, affichée derrière les commandes */
